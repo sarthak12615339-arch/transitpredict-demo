@@ -1,1 +1,120 @@
-<!--TRANSITPREDICT frontend file placeholder-->
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TRANSITPREDICT</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fb;color:#18243a;font-family:Arial,sans-serif}
+header{background:#12294d;color:white;padding:18px 20px}header h1{margin:0;font-size:24px}header p{margin:5px 0 0;color:#d4e2fa;font-size:13px}
+main{max-width:900px;margin:auto;padding:14px}.card{background:white;border-radius:15px;padding:16px;margin:12px 0;box-shadow:0 3px 14px #12294d12}
+.tabs{display:flex;gap:8px}.tab{flex:1;border:0;padding:12px;border-radius:10px;background:#e8eef8;color:#17365f;font-weight:bold}.tab.active{background:#1759b6;color:white}
+label{display:block;font-size:13px;font-weight:bold;margin:10px 0 6px}input{width:100%;padding:13px;border:1px solid #cbd4e2;border-radius:9px;font-size:16px}
+button{border:0;border-radius:10px;padding:12px 15px;background:#1759b6;color:white;font-weight:bold;font-size:14px;margin:8px 6px 0 0}
+button.light{background:#e8eef8;color:#17365f}.muted{color:#65738b;font-size:13px;line-height:1.5}.status{background:#edf4ff;padding:11px;border-radius:10px;margin-top:10px;font-size:14px}
+#map{height:380px;border-radius:12px;overflow:hidden;background:#e5ebf3}.busbig{font-size:20px;font-weight:bold}.eta{font-size:27px;font-weight:bold;color:#1559b7}.hidden{display:none}
+.pill{display:inline-block;background:#e6f7ed;color:#176b3b;padding:5px 9px;border-radius:20px;font-size:12px;font-weight:bold}
+.small{font-size:12px;color:#68758a;line-height:1.5}
+</style></head><body>
+<header><h1>TRANSITPREDICT</h1><p>Passenger-first live bus discovery</p></header>
+<main>
+<div class="card">
+<div class="tabs"><button class="tab active" id="passTab">Passenger</button><button class="tab" id="busTab">Bus device</button></div>
+<label>Demo session code</label><input id="session" value="VITDEMO">
+<div class="small">Use the same code on every phone.</div>
+</div>
+<section id="passenger">
+<div class="card">
+<h2>Where do you want to go?</h2>
+<label>Destination</label><input id="destination" placeholder="e.g. Vishwakarma Institute of Technology">
+<button id="find">Find my bus</button><button class="light" id="locate">Use my current location</button>
+<div class="status" id="pstatus">Enter your destination and allow location access.</div>
+</div>
+<div class="card">
+<div class="row"><span class="pill" id="livepill">WAITING FOR BUSES</span></div>
+<div id="map"></div>
+<div id="selected" class="status">Your selected bus will appear here.</div>
+<div class="small">Only one selected bus is shown on the map. The system checks for a faster eligible bus and switches automatically when its estimated time is at least 2 minutes better.</div>
+</div>
+</section>
+<section id="bussection" class="hidden">
+<div class="card"><h2>Bus phone – share live GPS</h2>
+<label>Bus number</label><input id="busno" placeholder="e.g. 291">
+<label>Route / destination names (comma separated)</label><input id="route" placeholder="e.g. Swargate, Deccan, VIT Pune">
+<div class="small">For this demo, add the places served by this bus. Passenger destination must match one of these names.</div>
+<button id="start">Start sharing GPS</button><button class="light" id="stop">Stop</button>
+<div class="status" id="bstatus">Tracking stopped.</div></div>
+</section>
+<div class="card small"><b>Prototype limitations:</b> This is a student demonstration, not connected to PMPML's official fleet. Bus route matching uses the route labels entered on bus phones. ETA is a rough distance-based estimate, not a verified road-route/bus ETA. A real deployment needs authorised bus GPS and route/stop data. Map tiles and destination search require internet access.</div>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let passengerPos=null,watch=null,timer=null,allBuses=[],chosen=null,map=null,busMarker=null,personMarker=null,lastSwitch=0;
+function session(){return ($('session').value||'VITDEMO').trim().toUpperCase()}
+function show(role){
+ $('passenger').classList.toggle('hidden',role!=='pass');
+ $('bussection').classList.toggle('hidden',role!=='bus');
+ $('passTab').classList.toggle('active',role==='pass');
+ $('busTab').classList.toggle('active',role==='bus');
+}
+$('passTab').onclick=()=>show('pass');$('busTab').onclick=()=>show('bus');
+function initMap(){
+ if(map||!window.L)return;
+ map=L.map('map').setView([18.5204,73.8567],12);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+}
+function getPosition(){
+ return new Promise((resolve,reject)=>{
+  if(!navigator.geolocation)return reject(new Error('GPS is not supported by this browser.'));
+  navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude}),e=>reject(new Error(e.message)),{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
+ });
+}
+$('locate').onclick=async()=>{try{passengerPos=await getPosition();$('pstatus').textContent='Your location detected. Enter destination and tap Find my bus.';initMap();map.setView([passengerPos.lat,passengerPos.lng],14);if(personMarker)personMarker.setLatLng([passengerPos.lat,passengerPos.lng]);else personMarker=L.circleMarker([passengerPos.lat,passengerPos.lng],{radius:8,color:'#1459b7',fillOpacity:1}).addTo(map).bindPopup('Your location');}catch(e){$('pstatus').textContent='Location error: '+e.message;}};
+function km(a,b,c,d){const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b);let x=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function eligible(b,dest){return (b.route||'').toLowerCase().split(',').map(x=>x.trim()).includes(dest.toLowerCase().trim())}
+async function load(){
+ try{let r=await fetch('/api/buses?session='+encodeURIComponent(session()));let j=await r.json();allBuses=(j.buses||[]).filter(b=>Date.now()-new Date(b.updated).getTime()<30000);choose();}
+ catch(e){$('pstatus').textContent='Cannot reach live server. Check internet.'}
+}
+function choose(){
+ if(!passengerPos)return;
+ const dest=$('destination').value.trim();
+ const candidates=allBuses.filter(b=>eligible(b,dest)).map(b=>({...b,dist:km(passengerPos.lat,passengerPos.lng,b.lat,b.lng)}));
+ // Illustrative estimate: straight-line distance at an assumed 20 km/h average.
+ candidates.forEach(b=>b.eta=b.dist/20*60);
+ candidates.sort((a,b)=>a.eta-b.eta);
+ if(!candidates.length){$('pstatus').textContent='No active bus matching this destination yet. Check route labels on bus phones.';$('livepill').textContent='NO MATCHING BUS';return;}
+ let best=candidates[0];
+ if(!chosen || !candidates.some(b=>b.bus===chosen.bus)){chosen=best;lastSwitch=Date.now();}
+ else{
+  let current=candidates.find(b=>b.bus===chosen.bus);
+  if(best.bus!==current.bus && best.eta<=current.eta-2 && Date.now()-lastSwitch>10000){chosen=best;lastSwitch=Date.now();$('pstatus').textContent='A faster bus was found. Tracking switched to Bus '+best.bus+'.';}
+  else chosen=current;
+ }
+ render(chosen);
+}
+function render(b){
+ initMap();$('livepill').textContent='LIVE BUS SELECTED';
+ $('selected').innerHTML='<div class="busbig">Bus '+b.bus+'</div><div class="eta">~'+Math.max(1,Math.round(b.eta))+' min</div><div>'+b.dist.toFixed(2)+' km away (straight-line distance)</div><div class="muted">Route: '+(b.route||'Not specified')+'</div><div class="muted">Last GPS update: '+new Date(b.updated).toLocaleTimeString()+'</div>';
+ if(busMarker)busMarker.setLatLng([b.lat,b.lng]);else busMarker=L.marker([b.lat,b.lng]).addTo(map);
+ busMarker.bindPopup('Selected bus '+b.bus).openPopup();
+ if(personMarker)personMarker.setLatLng([passengerPos.lat,passengerPos.lng]);else personMarker=L.circleMarker([passengerPos.lat,passengerPos.lng],{radius:8,color:'#1459b7',fillOpacity:1}).addTo(map).bindPopup('Your location');
+ map.fitBounds([[b.lat,b.lng],[passengerPos.lat,passengerPos.lng]],{padding:[35,35],maxZoom:15});
+}
+$('find').onclick=async()=>{
+ if(!$('destination').value.trim()){alert('Enter your destination.');return;}
+ if(!passengerPos){try{passengerPos=await getPosition();}catch(e){$('pstatus').textContent='Please allow location access: '+e.message;return;}}
+ $('pstatus').textContent='Searching for buses serving '+$('destination').value.trim()+'…';
+ initMap();load();if(!window.poll)window.poll=setInterval(load,4000);
+};
+$('start').onclick=()=>{
+ if(!$('busno').value.trim()){alert('Enter bus number.');return;}
+ if(!navigator.geolocation){alert('GPS unavailable');return;}
+ $('bstatus').textContent='Requesting location permission…';
+ watch=navigator.geolocation.watchPosition(async p=>{
+  let body={session:session(),bus:$('busno').value.trim(),route:$('route').value,lat:p.coords.latitude,lng:p.coords.longitude};
+  try{let r=await fetch('/api/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});$('bstatus').textContent=r.ok?'Sharing live GPS for Bus '+body.bus:'Server rejected location.';}
+  catch(e){$('bstatus').textContent='Could not reach server. Check internet.';}
+ },e=>$('bstatus').textContent='GPS error: '+e.message,{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
+};
+$('stop').onclick=()=>{if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;$('bstatus').textContent='Tracking stopped.';};
+</script></body></html>
