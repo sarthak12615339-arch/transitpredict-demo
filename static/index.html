@@ -17,7 +17,7 @@ button.light{background:#e8eef8;color:#17365f}.muted{color:#65738b;font-size:13p
 <header><h1>TRANSITPREDICT</h1><p>Passenger-first live bus discovery</p></header>
 <main>
 <div class="card">
-<div class="tabs"><button class="tab active" id="passTab">Passenger</button><button class="tab" id="busTab">Bus device</button></div>
+<div class="tabs"><button class="tab active" id="passTab">Passenger</button><button class="tab" id="busTab">Bus device</button><button class="tab" id="adminTab">Route data</button></div>
 <label>Demo session code</label><input id="session" value="VITDEMO">
 <div class="small">Use the same code on every phone.</div>
 </div>
@@ -26,95 +26,51 @@ button.light{background:#e8eef8;color:#17365f}.muted{color:#65738b;font-size:13p
 <h2>Where do you want to go?</h2>
 <label>Destination</label><input id="destination" placeholder="e.g. Vishwakarma Institute of Technology">
 <button id="find">Find my bus</button><button class="light" id="locate">Use my current location</button>
-<div class="status" id="pstatus">Enter your destination and allow location access.</div>
+<div class="status" id="pstatus">Your GPS will identify the nearest registered bus stop. Enter your destination to find eligible buses.</div>
 </div>
 <div class="card">
 <div class="row"><span class="pill" id="livepill">WAITING FOR BUSES</span></div>
 <div id="map"></div>
 <div id="selected" class="status">Your selected bus will appear here.</div>
-<div class="small">Only one selected bus is shown on the map. The system checks for a faster eligible bus and switches automatically when its estimated time is at least 2 minutes better.</div>
+<div class="small" id="nearestStop">Nearest boarding stop: waiting for GPS. Search expands from 500 m to 1 km to 2 km. Only buses whose ordered route passes this stop and then your destination are eligible. One selected vehicle is shown.</div>
 </div>
 </section>
+<section id="adminsection" class="hidden"><div class="card"><h2>Admin â€“ bus and route master data</h2><p class="small">Enter each bus route once. Bus phones only enter their vehicle registration number; the system looks up its bus number and route here.</p><label>Admin access code</label><input id="adminpin" type="password" placeholder="Ask project administrator for access code"><label>Bus number (e.g. 291)</label><input id="adminbus" placeholder="291"><label>Ordered route stops (use > between stops)</label><input id="adminroute" placeholder="Swargate > Market Yard > Bibwewadi > VIT Pune"><label>Vehicle number plates for this bus (comma separated)</label><input id="adminplates" placeholder="MH12CE1233, MH22CE4627"><div class="small">Each stop used in the route must already exist in the stop list below. Route order is important for direction.</div><button id="saveroute">Save bus, route and number plates</button><div class="status" id="adminstatus">Default illustrative routes are loaded. Replace them with verified route data.</div></div><div class="card"><h2>Add a bus stop</h2><label>Stop name</label><input id="stopname" placeholder="e.g. Nal Stop"><label>Latitude</label><input id="stoplat" type="number" step="any" placeholder="18.5074"><label>Longitude</label><input id="stoplng" type="number" step="any" placeholder="73.8310"><button class="light" id="savestop">Save stop coordinates</button></div><div class="card"><h3>Current backend routes</h3><div id="routelist" class="small">Loadingâ€¦</div></div></section>
 <section id="bussection" class="hidden">
-<div class="card"><h2>Bus phone – share live GPS</h2>
+<div class="card"><h2>Bus phone â€“ share live GPS</h2>
 <label>Bus number</label><input id="busno" placeholder="e.g. 291">
-<label>Route / destination names (comma separated)</label><input id="route" placeholder="e.g. Swargate, Deccan, VIT Pune">
-<div class="small">For this demo, add the places served by this bus. Passenger destination must match one of these names.</div>
+<label>Vehicle registration number (number plate)</label><input id="plate" placeholder="e.g. MH12CE1233">
+<div class="small">Route and bus number are fetched automatically from backend master data. Example: MH12CE1233 and MH22CE4627 are both registered as Bus 291.</div>
 <button id="start">Start sharing GPS</button><button class="light" id="stop">Stop</button>
 <div class="status" id="bstatus">Tracking stopped.</div></div>
 </section>
-<div class="card small"><b>Prototype limitations:</b> This is a student demonstration, not connected to PMPML's official fleet. Bus route matching uses the route labels entered on bus phones. ETA is a rough distance-based estimate, not a verified road-route/bus ETA. A real deployment needs authorised bus GPS and route/stop data. Map tiles and destination search require internet access.</div>
+<div class="card small"><b>Prototype limitations:</b> Demo stop coordinates, routes and registration mappings are illustrative master data in app.py, not official PMPML data. Nearest-stop detection uses straight-line GPS distance. ETA is a rough distance-based estimate, not a road-route ETA. A real deployment needs verified PMPML stop coordinates, route directions, vehicle registrations and authorised live GPS feeds.</div>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let passengerPos=null,watch=null,timer=null,allBuses=[],chosen=null,map=null,busMarker=null,personMarker=null,lastSwitch=0;
+let passengerPos=null,watch=null,allBuses=[],chosen=null,map=null,busMarker=null,personMarker=null,nearestStop=null,lastSwitch=0,config={stops:{},routes:{}};
 function session(){return ($('session').value||'VITDEMO').trim().toUpperCase()}
-function show(role){
- $('passenger').classList.toggle('hidden',role!=='pass');
- $('bussection').classList.toggle('hidden',role!=='bus');
- $('passTab').classList.toggle('active',role==='pass');
- $('busTab').classList.toggle('active',role==='bus');
-}
+function show(role){$('passenger').classList.toggle('hidden',role!=='pass');$('bussection').classList.toggle('hidden',role!=='bus');$('passTab').classList.toggle('active',role==='pass');$('busTab').classList.toggle('active',role==='bus');}
 $('passTab').onclick=()=>show('pass');$('busTab').onclick=()=>show('bus');
-function initMap(){
- if(map||!window.L)return;
- map=L.map('map').setView([18.5204,73.8567],12);
- L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-}
-function getPosition(){
- return new Promise((resolve,reject)=>{
-  if(!navigator.geolocation)return reject(new Error('GPS is not supported by this browser.'));
-  navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude}),e=>reject(new Error(e.message)),{enableHighAccuracy:true,timeout:15000,maximumAge:5000});
- });
-}
-$('locate').onclick=async()=>{try{passengerPos=await getPosition();$('pstatus').textContent='Your location detected. Enter destination and tap Find my bus.';initMap();map.setView([passengerPos.lat,passengerPos.lng],14);if(personMarker)personMarker.setLatLng([passengerPos.lat,passengerPos.lng]);else personMarker=L.circleMarker([passengerPos.lat,passengerPos.lng],{radius:8,color:'#1459b7',fillOpacity:1}).addTo(map).bindPopup('Your location');}catch(e){$('pstatus').textContent='Location error: '+e.message;}};
-function km(a,b,c,d){const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b);let x=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
-function eligible(b,dest){return (b.route||'').toLowerCase().split(',').map(x=>x.trim()).includes(dest.toLowerCase().trim())}
-async function load(){
- try{let r=await fetch('/api/buses?session='+encodeURIComponent(session()));let j=await r.json();allBuses=(j.buses||[]).filter(b=>Date.now()-new Date(b.updated).getTime()<30000);choose();}
- catch(e){$('pstatus').textContent='Cannot reach live server. Check internet.'}
-}
-function choose(){
- if(!passengerPos)return;
- const dest=$('destination').value.trim();
- const candidates=allBuses.filter(b=>eligible(b,dest)).map(b=>({...b,dist:km(passengerPos.lat,passengerPos.lng,b.lat,b.lng)}));
- // Illustrative estimate: straight-line distance at an assumed 20 km/h average.
- candidates.forEach(b=>b.eta=b.dist/20*60);
- candidates.sort((a,b)=>a.eta-b.eta);
- if(!candidates.length){$('pstatus').textContent='No active bus matching this destination yet. Check route labels on bus phones.';$('livepill').textContent='NO MATCHING BUS';return;}
- let best=candidates[0];
- if(!chosen || !candidates.some(b=>b.bus===chosen.bus)){chosen=best;lastSwitch=Date.now();}
- else{
-  let current=candidates.find(b=>b.bus===chosen.bus);
-  if(best.bus!==current.bus && best.eta<=current.eta-2 && Date.now()-lastSwitch>10000){chosen=best;lastSwitch=Date.now();$('pstatus').textContent='A faster bus was found. Tracking switched to Bus '+best.bus+'.';}
-  else chosen=current;
- }
- render(chosen);
-}
-function render(b){
- initMap();$('livepill').textContent='LIVE BUS SELECTED';
- $('selected').innerHTML='<div class="busbig">Bus '+b.bus+'</div><div class="eta">~'+Math.max(1,Math.round(b.eta))+' min</div><div>'+b.dist.toFixed(2)+' km away (straight-line distance)</div><div class="muted">Route: '+(b.route||'Not specified')+'</div><div class="muted">Last GPS update: '+new Date(b.updated).toLocaleTimeString()+'</div>';
- if(busMarker)busMarker.setLatLng([b.lat,b.lng]);else busMarker=L.marker([b.lat,b.lng]).addTo(map);
- busMarker.bindPopup('Selected bus '+b.bus).openPopup();
- if(personMarker)personMarker.setLatLng([passengerPos.lat,passengerPos.lng]);else personMarker=L.circleMarker([passengerPos.lat,passengerPos.lng],{radius:8,color:'#1459b7',fillOpacity:1}).addTo(map).bindPopup('Your location');
- map.fitBounds([[b.lat,b.lng],[passengerPos.lat,passengerPos.lng]],{padding:[35,35],maxZoom:15});
-}
-$('find').onclick=async()=>{
- if(!$('destination').value.trim()){alert('Enter your destination.');return;}
- if(!passengerPos){try{passengerPos=await getPosition();}catch(e){$('pstatus').textContent='Please allow location access: '+e.message;return;}}
- $('pstatus').textContent='Searching for buses serving '+$('destination').value.trim()+'…';
- initMap();load();if(!window.poll)window.poll=setInterval(load,4000);
-};
-$('start').onclick=()=>{
- if(!$('busno').value.trim()){alert('Enter bus number.');return;}
- if(!navigator.geolocation){alert('GPS unavailable');return;}
- $('bstatus').textContent='Requesting location permission…';
- watch=navigator.geolocation.watchPosition(async p=>{
-  let body={session:session(),bus:$('busno').value.trim(),route:$('route').value,lat:p.coords.latitude,lng:p.coords.longitude};
-  try{let r=await fetch('/api/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});$('bstatus').textContent=r.ok?'Sharing live GPS for Bus '+body.bus:'Server rejected location.';}
-  catch(e){$('bstatus').textContent='Could not reach server. Check internet.';}
- },e=>$('bstatus').textContent='GPS error: '+e.message,{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
-};
+async function loadConfig(){try{let r=await fetch('/api/config');config=await r.json();}catch(e){$('pstatus').textContent='Could not load backend route data.';}}
+function initMap(){if(map||!window.L)return;map=L.map('map').setView([18.5204,73.8567],12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'Â© OpenStreetMap'}).addTo(map);}
+function getPosition(){return new Promise((resolve,reject)=>{if(!navigator.geolocation)return reject(new Error('GPS is not supported by this browser.'));navigator.geolocation.getCurrentPosition(p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude}),e=>reject(new Error(e.message)),{enableHighAccuracy:true,timeout:15000,maximumAge:5000});});}
+function km(a,b,c,d){const R=6371,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b);let x=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x));}
+function detectNearestStop(){if(!passengerPos)return null;const radii=[0.5,1.0,2.0];let stops=[];for(const [name,p] of Object.entries(config.stops)){const d=km(passengerPos.lat,passengerPos.lng,p.lat,p.lng);stops.push({name,dist:d,lat:p.lat,lng:p.lng});}stops.sort((a,b)=>a.dist-b.dist);for(const radius of radii){const found=stops.find(x=>x.dist<=radius);if(found)return {...found,searchRadius:radius};}return null;}
+async function locatePassenger(){passengerPos=await getPosition();nearestStop=detectNearestStop();initMap();map.setView([passengerPos.lat,passengerPos.lng],15);if(personMarker)personMarker.setLatLng([passengerPos.lat,passengerPos.lng]);else personMarker=L.circleMarker([passengerPos.lat,passengerPos.lng],{radius:8,color:'#1459b7',fillOpacity:1}).addTo(map).bindPopup('Your GPS location');if(nearestStop){$('nearestStop').textContent=`Nearest boarding stop: ${nearestStop.name} (${Math.round(nearestStop.dist*1000)} m away). Found using ${nearestStop.searchRadius<1?Math.round(nearestStop.searchRadius*1000)+' m':nearestStop.searchRadius+' km'} search radius. Please confirm this is your boarding stop.`;}else{$('nearestStop').textContent='No registered demo bus stop found within 2 km. Move closer to a mapped stop or add verified stop coordinates to backend data.';}}
+$('locate').onclick=async()=>{try{await locatePassenger();$('pstatus').textContent=nearestStop?`Boarding stop detected: ${nearestStop.name}. Enter destination and tap Find my bus.`:'Your GPS is detected, but no registered demo stop is within 2 km.';}catch(e){$('pstatus').textContent='Location error: '+e.message;}};
+async function load(){try{let r=await fetch('/api/buses?session='+encodeURIComponent(session()));let j=await r.json();allBuses=(j.buses||[]).filter(b=>Date.now()-new Date(b.updated).getTime()<30000);choose();}catch(e){$('pstatus').textContent='Cannot reach live server. Check internet.';}}
+function choose(){if(!passengerPos||!nearestStop)return;const dest=$('destination').value.trim().toLowerCase();let candidates=allBuses.filter(b=>{let route=(b.route||[]);let i=route.findIndex(x=>x.toLowerCase()===nearestStop.name.toLowerCase());let j=route.findIndex(x=>x.toLowerCase()===dest);return i>=0&&j>i;}).map(b=>({...b,dist:km(passengerPos.lat,passengerPos.lng,b.lat,b.lng)}));candidates.forEach(b=>{let stop= config.stops[nearestStop.name];b.stopDist=km(b.lat,b.lng,stop.lat,stop.lng);b.eta=b.stopDist/20*60;});candidates.sort((a,b)=>a.eta-b.eta);if(!candidates.length){$('pstatus').textContent=`No active bus is registered to travel from ${nearestStop.name} to ${$('destination').value} in that order.`;$('livepill').textContent='NO ELIGIBLE BUS';return;}let best=candidates[0];if(!chosen||!candidates.some(b=>b.plate===chosen.plate)){chosen=best;lastSwitch=Date.now();}else{let current=candidates.find(b=>b.plate===chosen.plate);if(best.plate!==current.plate&&best.eta<=current.eta-2&&Date.now()-lastSwitch>10000){chosen=best;lastSwitch=Date.now();$('pstatus').textContent='A faster eligible vehicle was found. Switched to '+best.plate+'.';}else chosen=current;}render(chosen);}
+function render(b){initMap();$('livepill').textContent='LIVE BUS SELECTED';$('selected').innerHTML=`<div class="busbig">Bus ${b.bus}</div><div><b>Vehicle:</b> ${b.plate}</div><div class="eta">~${Math.max(1,Math.round(b.eta))} min</div><div>${b.stopDist.toFixed(2)} km from ${nearestStop.name} (straight-line)</div><div class="muted">Route: ${(b.route||[]).join(' â†’ ')}</div><div class="muted">Last GPS update: ${new Date(b.updated).toLocaleTimeString()}</div>`;if(busMarker)busMarker.setLatLng([b.lat,b.lng]);else busMarker=L.marker([b.lat,b.lng]).addTo(map);busMarker.bindPopup(`Bus ${b.bus} Â· ${b.plate}`).openPopup();map.fitBounds([[b.lat,b.lng],[passengerPos.lat,passengerPos.lng]],{padding:[35,35],maxZoom:15});}
+$('find').onclick=async()=>{if(!$('destination').value.trim()){alert('Enter your destination.');return;}try{if(!passengerPos)await locatePassenger();}catch(e){$('pstatus').textContent='Please allow location access: '+e.message;return;}if(!nearestStop){$('pstatus').textContent='No registered demo bus stop within 2 km of your GPS location. Add verified stop data or move closer to a mapped stop.';return;}$('pstatus').textContent=`Searching routes from ${nearestStop.name} to ${$('destination').value.trim()}â€¦`;initMap();load();if(!window.poll)window.poll=setInterval(load,4000);};
+$('start').onclick=()=>{let plate=$('plate').value.trim().toUpperCase().replace(/\s/g,'');if(!plate){alert('Enter vehicle registration number, e.g. MH12CE1233.');return;}if(!navigator.geolocation){alert('GPS unavailable');return;}$('bstatus').textContent='Requesting location permissionâ€¦';watch=navigator.geolocation.watchPosition(async p=>{let body={session:session(),plate,lat:p.coords.latitude,lng:p.coords.longitude};try{let r=await fetch('/api/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});let j=await r.json();$('bstatus').textContent=r.ok?`Sharing GPS: Bus ${j.bus} Â· ${plate} Â· Route: ${j.route.join(' â†’ ')}`:(j.error||'Server rejected location.');}catch(e){$('bstatus').textContent='Could not reach server. Check internet.';}},e=>$('bstatus').textContent='GPS error: '+e.message,{enableHighAccuracy:true,maximumAge:3000,timeout:15000});};
 $('stop').onclick=()=>{if(watch!==null)navigator.geolocation.clearWatch(watch);watch=null;$('bstatus').textContent='Tracking stopped.';};
+loadConfig();
+
+function showTab(which){['passenger','bussection','adminsection'].forEach(id=>$(id).classList.toggle('hidden',id!==which));['passTab','busTab','adminTab'].forEach(id=>$(id).classList.toggle('active',id===(which==='passenger'?'passTab':which==='bussection'?'busTab':'adminTab')));if(which==='adminsection')loadAdminRoutes();}
+$('passTab').onclick=()=>showTab('passenger');$('busTab').onclick=()=>showTab('bussection');$('adminTab').onclick=()=>showTab('adminsection');
+async function loadAdminRoutes(){try{let r=await fetch('/api/config'),c=await r.json();$('routelist').innerHTML=Object.entries(c.routes||{}).map(([b,st])=>`<b>Bus ${b}</b>: ${st.join(' â†’ ')}`).join('<br>')+'<hr><b>Stops:</b> '+Object.keys(c.stops||{}).join(', ');}catch(e){$('routelist').textContent='Could not load route data.';}}
+$('saveroute').onclick=async()=>{let body={pin:$('adminpin').value,bus:$('adminbus').value,route:$('adminroute').value,plates:$('adminplates').value};try{let r=await fetch('/api/admin/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json();$('adminstatus').textContent=j.message||j.error; if(r.ok){await loadConfig();loadAdminRoutes();}}catch(e){$('adminstatus').textContent='Could not reach server.';}};
+$('savestop').onclick=async()=>{let body={pin:$('adminpin').value,name:$('stopname').value,lat:$('stoplat').value,lng:$('stoplng').value};try{let r=await fetch('/api/admin/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json();$('adminstatus').textContent=j.message||j.error; if(r.ok){await loadConfig();loadAdminRoutes();}}catch(e){$('adminstatus').textContent='Could not reach server.';}};
 </script></body></html>
