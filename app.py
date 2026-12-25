@@ -24,6 +24,12 @@ def haversine_km(a,b):
 def home():return send_from_directory('static','index.html')
 @app.get('/api/config')
 def config():return jsonify(stops={k:{'lat':v[0],'lng':v[1]} for k,v in data['stops'].items()},routes=data['routes'])
+@app.post('/api/admin/verify')
+def admin_verify():
+ d=request.get_json(silent=True) or {}
+ if str(d.get('pin',''))!=ADMIN_PIN:return jsonify(error='Incorrect admin access code.'),403
+ return jsonify(ok=True,message='Admin access verified.')
+
 @app.post('/api/admin/save')
 def admin_save():
  d=request.get_json(silent=True) or {}
