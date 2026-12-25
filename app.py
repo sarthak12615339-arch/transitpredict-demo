@@ -6,7 +6,7 @@ import os, math, json
 app=Flask(__name__,static_folder="static")
 lock=Lock(); sessions={}
 DATA_FILE=os.environ.get("DATA_FILE","transitpredict_data.json")
-ADMIN_PIN=os.environ.get("ADMIN_PIN","TRANSITADMIN")
+ADMIN_PIN=os.environ.get("ADMIN_PIN","SARTHAK9")
 DEFAULT={
  "stops":{"Swargate":[18.5018,73.8636],"Market Yard":[18.4857,73.8726],"Bibwewadi":[18.4680,73.8660],"VIT Pune":[18.4622,73.8670],"Deccan":[18.5164,73.8410],"Shivajinagar":[18.5308,73.8475],"Nal Stop":[18.5074,73.8310],"Kothrud":[18.5074,73.8077]},
  "routes":{"291":["Swargate","Market Yard","Bibwewadi","VIT Pune"],"19":["Kothrud","Nal Stop","Deccan","Shivajinagar"],"42":["Swargate","Market Yard","Bibwewadi"]},
@@ -16,6 +16,9 @@ def load_data():
   with open(DATA_FILE,encoding='utf-8') as f:return json.load(f)
  except Exception:return json.loads(json.dumps(DEFAULT))
 data=load_data()
+data.setdefault("stops", {})
+data.setdefault("routes", {})
+data.setdefault("vehicles", {})
 def save_data():
  with open(DATA_FILE,'w',encoding='utf-8') as f:json.dump(data,f,indent=2)
 def haversine_km(a,b):
@@ -23,7 +26,8 @@ def haversine_km(a,b):
 @app.get('/')
 def home():return send_from_directory('static','index.html')
 @app.get('/api/config')
-def config():return jsonify(stops={k:{'lat':v[0],'lng':v[1]} for k,v in data['stops'].items()},routes=data['routes'])
+def config():
+ return jsonify(stops={k:{'lat':v[0],'lng':v[1]} for k,v in data['stops'].items()},routes=data['routes'],vehicles=data.get('vehicles',{}))
 @app.post('/api/admin/verify')
 def admin_verify():
  d=request.get_json(silent=True) or {}
