@@ -107,27 +107,46 @@ def add_stop():
 
 @app.post("/api/location")
 def update_location():
+    """Accept the current Bus Device payload and older plate-based clients."""
     d = request.get_json(silent=True) or {}
-    for key in ("session", "bus", "lat", "lng"):
-        if key not in d:
+    for key in ("session", "lat", "lng"):
+        if key not in d or d[key] in (None, ""):
             return jsonify(error=f"Missing {key}"), 400
-    bus = str(d["bus"]).strip()
-    session = str(d["session"]).strip().upper()[:32]
+
+    bus = str(d.get("bus", "")).strip()
+    plate = str(d.get("plate", "")).strip().upper().replace(" ", "")[:20]
+    session = str(d.get("session", "")).strip().upper()[:32]
+
     try:
         lat, lng = float(d["lat"]), float(d["lng"])
         if not (-90 <= lat <= 90 and -180 <= lng <= 180):
             raise ValueError()
     except (TypeError, ValueError):
         return jsonify(error="Invalid GPS coordinates"), 400
+
     with lock:
-        route = data["routes"].get(bus)
+        # If only a registration number was sent, find its bus number.
+        mapped_bus = data.get("vehicles", {}).get(plate) if plate else None
+        if not bus:
+            bus = str(mapped_bus or "").strip()
+        if not bus:
+            return jsonify(error="Missing bus number. Enter the bus number in Bus Device."), 400
+
+        route = data.get("routes", {}).get(bus)
         if not route:
-            return jsonify(error=f"Bus {bus} is not registered. Ask the admin to add its route."), 404
+            return jsonify(error=f"Bus {bus} is not registered. Save Bus {bus} in Admin > Bus Route first."), 404
+
+        # When the admin has registered this plate, ensure it belongs to this bus.
+        # An unregistered plate is still accepted for prototype testing when a valid bus route exists.
+        if mapped_bus and mapped_bus != bus:
+            return jsonify(error=f"Vehicle {plate} is registered to Bus {mapped_bus}, not Bus {bus}. Check Admin > Bus Route."), 400
+
         sessions.setdefault(session, {})[bus] = {
-            "bus": bus, "plate": "", "route": list(route), "lat": lat, "lng": lng,
+            "bus": bus, "plate": plate, "route": list(route), "lat": lat, "lng": lng,
             "updated": datetime.now(timezone.utc).isoformat()
         }
-    return jsonify(ok=True, bus=bus, route=route)
+
+    return jsonify(ok=True, bus=bus, plate=plate, route=route)
 
 @app.get("/api/buses")
 def buses():
@@ -142,4 +161,3 @@ def health():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "5000")))
- 
