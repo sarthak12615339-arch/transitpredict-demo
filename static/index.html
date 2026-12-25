@@ -4,544 +4,65 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TRANSITPREDICT</title>
-
-<link rel="stylesheet"
-href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-*{box-sizing:border-box}
-body{
-    margin:0;
-    font-family:Arial,sans-serif;
-    background:#f3f6fb;
-    color:#172033;
-}
-header{
-    background:#102b50;
-    color:white;
-    padding:22px;
-    text-align:center;
-}
-header h1{margin:0;font-size:25px}
-header p{margin:7px 0 0;color:#cbd8e8}
-.container{
-    max-width:850px;
-    margin:25px auto;
-    padding:15px;
-}
-.card{
-    background:white;
-    padding:22px;
-    border-radius:15px;
-    margin-bottom:18px;
-    box-shadow:0 3px 15px #00000010;
-}
-button{
-    border:0;
-    padding:13px 18px;
-    border-radius:9px;
-    background:#1769d2;
-    color:white;
-    font-size:15px;
-    cursor:pointer;
-    margin:5px 3px;
-}
-button:hover{opacity:.9}
-.secondary{background:#52647b}
-input,select{
-    width:100%;
-    padding:12px;
-    margin:7px 0 14px;
-    border:1px solid #ccd5e0;
-    border-radius:8px;
-    font-size:15px;
-}
-label{font-weight:bold;font-size:14px}
-.hidden{display:none!important}
-.option{
-    width:100%;
-    padding:25px;
-    font-size:20px;
-    margin:10px 0;
-}
-#map{
-    width:100%;
-    height:350px;
-    border-radius:12px;
-    margin-top:15px;
-}
-.status{
-    background:#edf4ff;
-    padding:12px;
-    border-radius:8px;
-    margin-top:12px;
-    font-size:14px;
-}
-.success{color:green}
-.error{color:#c62828}
-.bus-item{
-    border:1px solid #dce3ed;
-    border-radius:9px;
-    padding:13px;
-    margin:9px 0;
-}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#172033}header{background:#102b50;color:white;padding:22px;text-align:center}header h1{margin:0;font-size:25px}header p{margin:7px 0 0;color:#cbd8e8}.container{max-width:850px;margin:25px auto;padding:15px}.card{background:white;padding:22px;border-radius:15px;margin-bottom:18px;box-shadow:0 3px 15px #00000010}button{border:0;padding:13px 18px;border-radius:9px;background:#1769d2;color:white;font-size:15px;cursor:pointer;margin:5px 3px}button:hover{opacity:.9}.secondary{background:#52647b}.option{width:100%;padding:25px;font-size:20px;margin:10px 0}input,select{width:100%;padding:12px;margin:7px 0 14px;border:1px solid #ccd5e0;border-radius:8px;font-size:15px}label{font-weight:bold;font-size:14px}.hidden{display:none!important}#map{width:100%;height:350px;border-radius:12px;margin-top:15px}.status{background:#edf4ff;padding:12px;border-radius:8px;margin-top:12px;font-size:14px}.success{color:green}.error{color:#c62828}.bus-item{border:1px solid #dce3ed;border-radius:9px;padding:13px;margin:9px 0}
 </style>
 </head>
-
 <body>
-
-<header>
-    <h1>TRANSITPREDICT</h1>
-    <p>Passenger-first live bus discovery</p>
-</header>
-
+<header><h1>TRANSITPREDICT</h1><p>Passenger-first live bus discovery</p></header>
 <div class="container">
-
-<!-- HOMEPAGE -->
-<section id="home" class="card">
-    <h2>Welcome</h2>
-    <p>Select how you want to continue.</p>
-    <button class="option" onclick="showPage('passenger')">
-        🚌 Passenger
-    </button>
-    <button class="option secondary" onclick="showPage('login')">
-        🔐 Admin
-    </button>
-</section>
-
-<!-- ADMIN LOGIN -->
-<section id="login" class="card hidden">
-    <h2>Admin Login</h2>
-    <label>Enter Admin Access Code</label>
-    <input type="password" id="adminPin" placeholder="Access code">
-    <button onclick="adminLogin()">Login</button>
-    <button class="secondary" onclick="showPage('home')">Back</button>
-    <p id="loginMessage"></p>
-</section>
-
-<!-- ADMIN MENU -->
-<section id="adminMenu" class="card hidden">
-    <h2>Admin Dashboard</h2>
-    <button class="option" onclick="showPage('device')">
-        📍 Bus Device
-    </button>
-    <button class="option" onclick="showPage('route')">
-        🛣️ Bus Route
-    </button>
-    <button class="secondary" onclick="showPage('home')">Logout</button>
-</section>
-
-<!-- PASSENGER -->
-<section id="passenger" class="hidden">
-
-<div class="card">
-    <h2>Find Your Bus</h2>
-
-    <label>Demo session code</label>
-    <input id="passengerSession" value="VITDEMO">
-
-    <label>Where do you want to go?</label>
-    <input id="destination" placeholder="Enter destination stop">
-
-    <button onclick="findBus()">Find My Bus</button>
-    <button class="secondary" onclick="getPassengerLocation()">
-        Use My Current Location
-    </button>
-
-    <div id="passengerStatus" class="status">
-        Your GPS will identify the nearest registered bus stop.
-    </div>
-
-    <div id="map"></div>
-
-    <h3>Available Buses</h3>
-    <div id="busResults">Waiting for your search.</div>
-
-    <button class="secondary" onclick="showPage('home')">Back</button>
+<section id="home" class="card"><h2>Welcome</h2><p>Select how you want to continue.</p><button class="option" onclick="showPage('passenger')">ðŸšŒ Passenger</button><button class="option secondary" onclick="showPage('login')">ðŸ” Admin</button></section>
+<section id="login" class="card hidden"><h2>Admin Login</h2><label>Enter Admin Access Code</label><input type="password" id="adminPin" placeholder="Access code"><button onclick="adminLogin()">Login</button><button class="secondary" onclick="showPage('home')">Back</button><p id="loginMessage"></p></section>
+<section id="adminMenu" class="card hidden"><h2>Admin Dashboard</h2><button class="option" onclick="showPage('device')">ðŸ“ Bus Device</button><button class="option" onclick="showPage('route')">ðŸ›£ï¸ Bus Route</button><button class="secondary" onclick="showPage('home')">Logout</button></section>
+<section id="passenger" class="hidden"><div class="card"><h2>Find Your Bus</h2><label>Demo session code</label><input id="passengerSession" value="VITDEMO"><label>Where do you want to go?</label><input id="destination" placeholder="Enter destination stop"><button onclick="findBus()">Find My Bus</button><button class="secondary" onclick="getPassengerLocation()">Use My Current Location</button><div id="passengerStatus" class="status">Your GPS will identify the nearest registered bus stop.</div><div id="map"></div><h3>Available Buses</h3><div id="busResults">Waiting for your search.</div><button class="secondary" onclick="showPage('home')">Back</button></div></section>
+<section id="device" class="card hidden"><h2>Bus Device â€“ Share Live GPS</h2><label>Session code</label><input id="deviceSession" value="VITDEMO"><label>Vehicle registration number</label><select id="plate"><option value="">Loading registered vehicles...</option></select><div id="vehicleInfo" class="status">Registered vehicle numbers will appear here automatically.</div><button onclick="startSharing()">Start Sharing GPS</button><button class="secondary" onclick="stopSharing()">Stop Sharing</button><div id="deviceStatus" class="status">Tracking stopped.</div><button class="secondary" onclick="showPage('adminMenu')">Back</button></section>
+<section id="route" class="card hidden"><h2>Bus Route Master</h2><label>Admin access code</label><input id="routePin" type="password" placeholder="Admin access code"><label>Bus number</label><input id="busNumber" placeholder="Example: 291"><label>Ordered route stops</label><input id="routeStops" placeholder="Swargate > Market Yard > Bibwewadi > VIT Pune"><label>Vehicle number plates (comma separated)</label><input id="plates" placeholder="MH12CE1233, MH22CE4627"><button onclick="saveRoute()">Save Bus and Route</button><hr><h3>Add a Bus Stop</h3><label>Stop name</label><input id="stopName" placeholder="Stop name"><label>Latitude</label><input id="stopLat" placeholder="Latitude"><label>Longitude</label><input id="stopLng" placeholder="Longitude"><button onclick="saveStop()">Save Stop Coordinates</button><div id="routeStatus" class="status"></div><hr><h3>Current backend routes</h3><div id="routeList" class="status">Loading routes...</div><button class="secondary" onclick="showPage('adminMenu')">Back</button></section>
 </div>
-</section>
-
-<!-- BUS DEVICE -->
-<section id="device" class="card hidden">
-    <h2>Bus Device – Share Live GPS</h2>
-
-    <label>Session code</label>
-    <input id="deviceSession" value="VITDEMO">
-
-    <label>Vehicle registration number</label>
-    <input id="plate" placeholder="Example: MH12CE1233">
-
-    <button onclick="startSharing()">Start Sharing GPS</button>
-    <button class="secondary" onclick="stopSharing()">Stop Sharing</button>
-
-    <div id="deviceStatus" class="status">Tracking stopped.</div>
-
-    <button class="secondary" onclick="showPage('adminMenu')">Back</button>
-</section>
-
-<!-- BUS ROUTE -->
-<section id="route" class="card hidden">
-    <h2>Bus Route Master</h2>
-
-    <label>Admin access code</label>
-    <input id="routePin" type="password" placeholder="Admin access code">
-
-    <label>Bus number</label>
-    <input id="busNumber" placeholder="Example: 291">
-
-    <label>Ordered route stops</label>
-    <input id="routeStops"
-    placeholder="Swargate > Market Yard > Bibwewadi > VIT Pune">
-
-    <label>Vehicle number plates (comma separated)</label>
-    <input id="plates"
-    placeholder="MH12CE1233, MH22CE4627">
-
-    <button onclick="saveRoute()">Save Bus and Route</button>
-
-    <hr>
-
-    <h3>Add a Bus Stop</h3>
-
-    <label>Stop name</label>
-    <input id="stopName" placeholder="Stop name">
-
-    <label>Latitude</label>
-    <input id="stopLat" placeholder="Latitude">
-
-    <label>Longitude</label>
-    <input id="stopLng" placeholder="Longitude">
-
-    <button onclick="saveStop()">Save Stop Coordinates</button>
-
-    <div id="routeStatus" class="status"></div>
-
-    <button class="secondary" onclick="showPage('adminMenu')">Back</button>
-</section>
-
-</div>
-
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
 <script>
-let passengerLat=null;
-let passengerLng=null;
-let map=null;
-let passengerMarker=null;
-let busMarkers=[];
-let gpsWatch=null;
-let config=null;
-
-function showPage(page){
-    document.querySelectorAll('.container > section').forEach(s=>{
-        s.classList.add('hidden');
-    });
-    document.getElementById(page).classList.remove('hidden');
-
-    if(page==='passenger'){
-        setTimeout(initMap,200);
-        loadConfig();
-    }
-}
-
-function adminLogin(){
-    const pin=document.getElementById('adminPin').value;
-
-    if(pin==='SARTHAK9'){
-        document.getElementById('loginMessage').innerText='';
-        document.getElementById('routePin').value=pin;
-        showPage('adminMenu');
-    }else{
-        document.getElementById('loginMessage').innerText='Incorrect access code.';
-        document.getElementById('loginMessage').className='error';
-    }
-}
-
+let passengerLat=null,passengerLng=null,map=null,passengerMarker=null,busMarkers=[],gpsWatch=null,config=null;
+function showPage(page){document.querySelectorAll('.container > section').forEach(s=>s.classList.add('hidden'));document.getElementById(page).classList.remove('hidden');if(page==='passenger'){setTimeout(initMap,200);loadConfig();}if(page==='device'||page==='route')loadConfig();}
+function adminLogin(){const pin=document.getElementById('adminPin').value;if(pin==='SARTHAK9'){document.getElementById('loginMessage').innerText='';document.getElementById('routePin').value=pin;showPage('adminMenu');}else{document.getElementById('loginMessage').innerText='Incorrect access code.';document.getElementById('loginMessage').className='error';}}
 async function loadConfig(){
-    try{
-        const r=await fetch('/api/config');
-        config=await r.json();
-    }catch(e){
-        document.getElementById('passengerStatus').innerText=
-        'Cannot load route data. Check server connection.';
-    }
+ try{
+  const r=await fetch('/api/config',{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status);
+  config=await r.json();
+  populateVehicles(); renderCurrentRoutes();
+ }catch(e){
+  const ps=document.getElementById('passengerStatus'); if(ps) ps.innerText='Cannot load route data. Check server connection.';
+  const vi=document.getElementById('vehicleInfo'); if(vi) vi.innerText='Could not load registered vehicles: '+e.message;
+  const rl=document.getElementById('routeList'); if(rl) rl.innerText='Could not load backend routes.';
+ }
 }
-
-function initMap(){
-    if(map)return;
-
-    map=L.map('map').setView([18.4622,73.8670],13);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-        attribution:'© OpenStreetMap'
-    }).addTo(map);
+function populateVehicles(){
+ const sel=document.getElementById('plate'); if(!sel) return;
+ const previous=sel.value;
+ const vehicles=config?.vehicles||{};
+ sel.innerHTML='';
+ const entries=Object.entries(vehicles).sort((a,b)=>a[0].localeCompare(b[0]));
+ const first=document.createElement('option'); first.value=''; first.textContent=entries.length?'Select registered vehicle number':'No registered vehicles found'; sel.appendChild(first);
+ entries.forEach(([plate,bus])=>{const opt=document.createElement('option');opt.value=plate;opt.textContent=plate+' â€” Bus '+bus;sel.appendChild(opt);});
+ if(entries.some(([plate])=>plate===previous)) sel.value=previous;
+ const info=document.getElementById('vehicleInfo'); if(info) info.textContent=entries.length?entries.length+' registered vehicle(s) loaded from backend. Select your vehicle above.':'No vehicles registered yet. Add vehicle plates in Admin â†’ Bus Route.';
 }
-
-function getPassengerLocation(){
-    if(!navigator.geolocation){
-        alert('GPS is not supported by this browser.');
-        return;
-    }
-
-    document.getElementById('passengerStatus').innerText=
-    'Getting your current location...';
-
-    navigator.geolocation.getCurrentPosition(position=>{
-        passengerLat=position.coords.latitude;
-        passengerLng=position.coords.longitude;
-
-        initMap();
-
-        if(passengerMarker)map.removeLayer(passengerMarker);
-
-        passengerMarker=L.marker([passengerLat,passengerLng])
-        .addTo(map).bindPopup('Your current location').openPopup();
-
-        map.setView([passengerLat,passengerLng],15);
-
-        document.getElementById('passengerStatus').innerText=
-        'Your location detected successfully.';
-
-    },error=>{
-        document.getElementById('passengerStatus').innerText=
-        'GPS error: '+error.message;
-    },{enableHighAccuracy:true,timeout:15000});
+function renderCurrentRoutes(){
+ const box=document.getElementById('routeList'); if(!box) return;
+ const routes=config?.routes||{}, stops=config?.stops||{};
+ const names=Object.keys(routes).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+ if(!names.length){box.textContent='No routes have been saved yet.';return;}
+ box.innerHTML=names.map(bus=>'<div><b>Bus '+escapeHtml(bus)+':</b> '+(routes[bus]||[]).map(escapeHtml).join(' â†’ ')+'</div>').join('')+'<hr><b>Stops:</b> '+Object.keys(stops).sort().map(escapeHtml).join(', ');
 }
-
-function distance(lat1,lon1,lat2,lon2){
-    const R=6371000;
-    const p1=lat1*Math.PI/180;
-    const p2=lat2*Math.PI/180;
-    const dp=(lat2-lat1)*Math.PI/180;
-    const dl=(lon2-lon1)*Math.PI/180;
-
-    const a=Math.sin(dp/2)**2+
-    Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;
-
-    return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
-}
-
-async function findBus(){
-    if(!passengerLat){
-        getPassengerLocation();
-        document.getElementById('passengerStatus').innerText=
-        'Please allow GPS and tap Find My Bus again.';
-        return;
-    }
-
-    if(!config)await loadConfig();
-    if(!config)return;
-
-    const destination=document.getElementById('destination').value.trim();
-    const results=document.getElementById('busResults');
-
-    if(!destination){
-        alert('Enter your destination.');
-        return;
-    }
-
-    const stops=config.stops;
-    let nearest=null;
-    let nearestDistance=Infinity;
-
-    for(const [name,coord] of Object.entries(stops)){
-        const d=distance(passengerLat,passengerLng,coord.lat,coord.lng);
-        if(d<nearestDistance){
-            nearestDistance=d;
-            nearest=name;
-        }
-    }
-
-    if(!nearest){
-        results.innerText='No registered stops available.';
-        return;
-    }
-
-    const session=document.getElementById('passengerSession').value.trim();
-
-    document.getElementById('passengerStatus').innerText=
-    'Nearest registered stop: '+nearest+
-    ' ('+Math.round(nearestDistance)+' metres away).';
-
-    try{
-        const response=await fetch('/api/buses?session='+encodeURIComponent(session));
-        const data=await response.json();
-
-        const eligible=(data.buses||[]).filter(bus=>{
-            const route=bus.route||[];
-            const a=route.indexOf(nearest);
-            const b=route.indexOf(destination);
-            return a!==-1 && b!==-1 && a<b;
-        });
-
-        results.innerHTML='';
-
-        if(eligible.length===0){
-            results.innerText='No active bus found for this route and direction.';
-            return;
-        }
-
-        eligible.forEach(bus=>{
-            const div=document.createElement('div');
-            div.className='bus-item';
-
-            const title=document.createElement('strong');
-            title.textContent='Bus '+bus.bus+' – '+bus.plate;
-
-            const details=document.createElement('p');
-            details.textContent='Live GPS location available.';
-
-            const button=document.createElement('button');
-            button.textContent='Track this bus';
-            button.onclick=()=>trackBus(bus);
-
-            div.append(title,details,button);
-            results.appendChild(div);
-        });
-
-    }catch(e){
-        results.innerText='Cannot reach live server.';
-    }
-}
-
-function trackBus(bus){
-    initMap();
-
-    busMarkers.forEach(m=>map.removeLayer(m));
-    busMarkers=[];
-
-    const marker=L.marker([bus.lat,bus.lng])
-    .addTo(map).bindPopup('Bus '+bus.bus+' – '+bus.plate)
-    .openPopup();
-
-    busMarkers.push(marker);
-
-    const points=[[bus.lat,bus.lng]];
-
-    if(config && config.stops){
-        const stop=config.stops[document.getElementById('destination').value.trim()];
-        if(stop)points.push([stop.lat,stop.lng]);
-    }
-
-    L.polyline(points,{color:'blue',weight:5}).addTo(map);
-    map.setView([bus.lat,bus.lng],15);
-}
-
-async function startSharing(){
-    if(!navigator.geolocation){
-        alert('GPS is not supported.');
-        return;
-    }
-
-    const session=document.getElementById('deviceSession').value.trim();
-    const plate=document.getElementById('plate').value.trim();
-
-    if(!session||!plate){
-        alert('Enter session code and vehicle registration number.');
-        return;
-    }
-
-    if(gpsWatch!==null)stopSharing();
-
-    document.getElementById('deviceStatus').innerText=
-    'Waiting for GPS permission...';
-
-    gpsWatch=navigator.geolocation.watchPosition(async position=>{
-        const payload={
-            session:session,
-            plate:plate,
-            lat:position.coords.latitude,
-            lng:position.coords.longitude
-        };
-
-        try{
-            const response=await fetch('/api/location',{
-                method:'POST',
-                headers:{'Content-Type':'application/json'},
-                body:JSON.stringify(payload)
-            });
-
-            const data=await response.json();
-
-            if(response.ok){
-                document.getElementById('deviceStatus').innerText=
-                'GPS sharing active. Bus '+data.bus+
-                ' | '+position.coords.latitude.toFixed(5)+
-                ', '+position.coords.longitude.toFixed(5);
-            }else{
-                document.getElementById('deviceStatus').innerText=
-                data.error||'Unable to update GPS.';
-            }
-
-        }catch(e){
-            document.getElementById('deviceStatus').innerText=
-            'Cannot reach live server.';
-        }
-
-    },error=>{
-        document.getElementById('deviceStatus').innerText=
-        'GPS error: '+error.message;
-    },{enableHighAccuracy:true,maximumAge:3000,timeout:15000});
-}
-
-function stopSharing(){
-    if(gpsWatch!==null){
-        navigator.geolocation.clearWatch(gpsWatch);
-        gpsWatch=null;
-    }
-    document.getElementById('deviceStatus').innerText='Tracking stopped.';
-}
-
-async function saveRoute(){
-    const payload={
-        pin:document.getElementById('routePin').value,
-        bus:document.getElementById('busNumber').value,
-        route:document.getElementById('routeStops').value,
-        plates:document.getElementById('plates').value
-    };
-
-    try{
-        const response=await fetch('/api/admin/save',{
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify(payload)
-        });
-
-        const data=await response.json();
-        document.getElementById('routeStatus').innerText=
-        data.message||data.error;
-
-    }catch(e){
-        document.getElementById('routeStatus').innerText=
-        'Cannot reach server.';
-    }
-}
-
-async function saveStop(){
-    const payload={
-        pin:document.getElementById('routePin').value,
-        name:document.getElementById('stopName').value,
-        lat:document.getElementById('stopLat').value,
-        lng:document.getElementById('stopLng').value
-    };
-
-    try{
-        const response=await fetch('/api/admin/stop',{
-            method:'POST',
-            headers:{'Content-Type':'application/json'},
-            body:JSON.stringify(payload)
-        });
-
-        const data=await response.json();
-        document.getElementById('routeStatus').innerText=
-        data.message||data.error;
-
-    }catch(e){
-        document.getElementById('routeStatus').innerText=
-        'Cannot reach server.';
-    }
-}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function initMap(){if(map)return;map=L.map('map').setView([18.4622,73.8670],13);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'Â© OpenStreetMap'}).addTo(map);}
+function getPassengerLocation(){if(!navigator.geolocation){alert('GPS is not supported by this browser.');return;}document.getElementById('passengerStatus').innerText='Getting your current location...';navigator.geolocation.getCurrentPosition(position=>{passengerLat=position.coords.latitude;passengerLng=position.coords.longitude;initMap();if(passengerMarker)map.removeLayer(passengerMarker);passengerMarker=L.marker([passengerLat,passengerLng]).addTo(map).bindPopup('Your current location').openPopup();map.setView([passengerLat,passengerLng],15);document.getElementById('passengerStatus').innerText='Your location detected successfully.';},error=>{document.getElementById('passengerStatus').innerText='GPS error: '+error.message;},{enableHighAccuracy:true,timeout:15000});}
+function distance(lat1,lon1,lat2,lon2){const R=6371000,p1=lat1*Math.PI/180,p2=lat2*Math.PI/180,dp=(lat2-lat1)*Math.PI/180,dl=(lon2-lon1)*Math.PI/180,a=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*R*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
+async function findBus(){if(!passengerLat){getPassengerLocation();document.getElementById('passengerStatus').innerText='Please allow GPS and tap Find My Bus again.';return;}if(!config)await loadConfig();if(!config)return;const destination=document.getElementById('destination').value.trim(),results=document.getElementById('busResults');if(!destination){alert('Enter your destination.');return;}const stops=config.stops;let nearest=null,nearestDistance=Infinity;for(const [name,coord] of Object.entries(stops)){const d=distance(passengerLat,passengerLng,coord.lat,coord.lng);if(d<nearestDistance){nearestDistance=d;nearest=name;}}if(!nearest){results.innerText='No registered stops available.';return;}const session=document.getElementById('passengerSession').value.trim();document.getElementById('passengerStatus').innerText='Nearest registered stop: '+nearest+' ('+Math.round(nearestDistance)+' metres away).';try{const response=await fetch('/api/buses?session='+encodeURIComponent(session)),data=await response.json(),eligible=(data.buses||[]).filter(bus=>{const route=bus.route||[],a=route.indexOf(nearest),b=route.indexOf(destination);return a!==-1&&b!==-1&&a<b;});results.innerHTML='';if(eligible.length===0){results.innerText='No active bus found for this route and direction.';return;}eligible.forEach(bus=>{const div=document.createElement('div');div.className='bus-item';const title=document.createElement('strong');title.textContent='Bus '+bus.bus+' â€“ '+bus.plate;const details=document.createElement('p');details.textContent='Live GPS location available.';const button=document.createElement('button');button.textContent='Track this bus';button.onclick=()=>trackBus(bus);div.append(title,details,button);results.appendChild(div);});}catch(e){results.innerText='Cannot reach live server.';}}
+function trackBus(bus){initMap();busMarkers.forEach(m=>map.removeLayer(m));busMarkers=[];const marker=L.marker([bus.lat,bus.lng]).addTo(map).bindPopup('Bus '+bus.bus+' â€“ '+bus.plate).openPopup();busMarkers.push(marker);const points=[[bus.lat,bus.lng]];if(config&&config.stops){const stop=config.stops[document.getElementById('destination').value.trim()];if(stop)points.push([stop.lat,stop.lng]);}L.polyline(points,{color:'blue',weight:5}).addTo(map);map.setView([bus.lat,bus.lng],15);}
+function startSharing(){if(!navigator.geolocation){alert('GPS is not supported.');return;}const session=document.getElementById('deviceSession').value.trim(),plate=document.getElementById('plate').value.trim();if(!session||!plate){alert('Select a registered vehicle number first. If the list is empty, add the number in Admin â†’ Bus Route.');return;}if(gpsWatch!==null)stopSharing();document.getElementById('deviceStatus').innerText='Waiting for GPS permission...';gpsWatch=navigator.geolocation.watchPosition(async position=>{const payload={session:session,plate:plate,lat:position.coords.latitude,lng:position.coords.longitude};try{const response=await fetch('/api/location',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),data=await response.json();if(response.ok){document.getElementById('deviceStatus').innerText='GPS sharing active. Bus '+data.bus+' | '+position.coords.latitude.toFixed(5)+', '+position.coords.longitude.toFixed(5);}else{document.getElementById('deviceStatus').innerText=data.error||'Unable to update GPS.';}}catch(e){document.getElementById('deviceStatus').innerText='Cannot reach live server.';}},error=>{document.getElementById('deviceStatus').innerText='GPS error: '+error.message;},{enableHighAccuracy:true,maximumAge:3000,timeout:15000});}
+function stopSharing(){if(gpsWatch!==null){navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;}document.getElementById('deviceStatus').innerText='Tracking stopped.';}
+async function saveRoute(){const payload={pin:document.getElementById('routePin').value,bus:document.getElementById('busNumber').value,route:document.getElementById('routeStops').value,plates:document.getElementById('plates').value};try{const response=await fetch('/api/admin/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),data=await response.json();document.getElementById('routeStatus').innerText=data.message||data.error;if(response.ok) await loadConfig();}catch(e){document.getElementById('routeStatus').innerText='Cannot reach server.';}}
+async function saveStop(){const payload={pin:document.getElementById('routePin').value,name:document.getElementById('stopName').value,lat:document.getElementById('stopLat').value,lng:document.getElementById('stopLng').value};try{const response=await fetch('/api/admin/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),data=await response.json();document.getElementById('routeStatus').innerText=data.message||data.error;if(response.ok) await loadConfig();}catch(e){document.getElementById('routeStatus').innerText='Cannot reach server.';}}
 </script>
-
 </body>
 </html>
